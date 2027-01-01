@@ -112,3 +112,9 @@ test. The study uses a distinct CSV schema with intraday sums and counts.
 
 [Controlled comparisons](ABLATION.md) separate learned attention, forecast anchors
 and input-dependent weights, with a flat MLP and LightGBM as references.
+
+## Can boosted trees use the same forecast head?
+
+[Combination experiment](COMBINATION.md) fits LightGBM directly to five softmax
+weights and a correction, with separate controls for staged optimization,
+static weights and linear residuals.
