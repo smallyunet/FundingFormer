@@ -157,3 +157,9 @@ uniform mixing, a flat MLP, forecast clipping and component swaps.
 tree and network forecast with single models, within-class pairs, raw-feature
 trees and training-budget controls. The scoring code keeps common dates
 together across all panels.
+
+## Prospective test
+
+The [fixed 90-day protocol](P9.md), [runtime commitments](P9_RUN.md)
+and [model card](MODEL_CARD.md) cover a separate 2027 forward evaluation.
+The historical rolling scores do not establish forward performance.
