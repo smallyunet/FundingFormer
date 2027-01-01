@@ -123,3 +123,8 @@ static weights and linear residuals.
 
 [Walk-forward evaluation](ROLLING.md) compares forecast heads over successive
 two-month test windows using only lagged funding to label market conditions.
+
+## Extreme funding and extrapolation
+
+[Mechanism diagnostics](EXTREMES.md) reuse rolling checkpoints to evaluate
+uniform mixing, a flat MLP, forecast clipping and component swaps.
