@@ -1,6 +1,28 @@
 # FundingFormer
 
-A small, reproducible experiment on transfer in perpetual funding markets.
+Research code for next-day perpetual funding forecasts. The repository
+includes training, matched evaluation and offline examples. Exchange data
+and market-trained weights are not bundled. The MIT license covers the code.
+
+## Adaptive intraday model
+
+For the rolling experiments, each of seven days includes the daily sum,
+three eight-hour sums and three payment counts. The adaptive model combines
+five reference forecasts and adds a correction. Train a small example using
+generated data after installing the dependencies below.
+
+```sh
+python patch_forecast.py demo runs/toy
+python patch_forecast.py predict runs/toy/toy.npz runs/toy/history.csv
+python -m unittest discover -v
+```
+
+The two forecasts should match. Use a new directory for the demo.
+See the [replication guide](REPLICATION.md) for rolling checkpoints,
+two family splits and statistical controls.
+
+## Daily transfer benchmark
+
 Given seven daily funding totals for a previously unseen asset, forecast its next
 24-hour funding total in basis points (bp). How much does it matter **where the
 training examples came from**?
@@ -12,7 +34,7 @@ For each target venue, fit a pair of models on the same asset families and dates
 | S | Other assets on the target venue | Future dates, held-out families on that venue |
 | X | Those same asset-days, sampled from other venues | Exactly the same validation observations |
 
-Both models see only the target contract's own seven values at prediction time.
+The daily benchmark uses only the target contract's seven values at prediction time.
 A positive X − S error gap means that changing training venues hurt accuracy.
 Compare each with a simple benchmark too. Two equally poor models can have a gap near zero.
 
