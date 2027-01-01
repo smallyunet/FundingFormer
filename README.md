@@ -163,3 +163,9 @@ together across all panels.
 The [fixed 90-day protocol](P9.md), [runtime commitments](P9_RUN.md)
 and [model card](MODEL_CARD.md) cover a separate 2027 forward evaluation.
 The historical rolling scores do not establish forward performance.
+
+## Earlier markets and unseen assets
+
+[2020–2022 historical transfer](HISTORICAL_RESULTS.md) tests the blend on
+held-out tickers and additional venues. Its mean gain over the network
+was inconclusive under the [fixed historical protocol](HISTORICAL.md).
