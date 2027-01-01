@@ -118,3 +118,8 @@ and input-dependent weights, with a flat MLP and LightGBM as references.
 [Combination experiment](COMBINATION.md) fits LightGBM directly to five softmax
 weights and a correction, with separate controls for staged optimization,
 static weights and linear residuals.
+
+## Rolling market regimes
+
+[Walk-forward evaluation](ROLLING.md) compares forecast heads over successive
+two-month test windows using only lagged funding to label market conditions.
