@@ -150,3 +150,10 @@ two-month test windows using only lagged funding to label market conditions.
 
 [Mechanism diagnostics](EXTREMES.md) reuse rolling checkpoints to evaluate
 uniform mixing, a flat MLP, forecast clipping and component swaps.
+
+## Randomized asset splits and blending
+
+[Repeated complementary holdouts](FUSION.md) compare a fixed equal-weight
+tree and network forecast with single models, within-class pairs, raw-feature
+trees and training-budget controls. The scoring code keeps common dates
+together across all panels.
