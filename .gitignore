@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.ruff_cache/
+*.pt
+*.npz
+*.csv*
+*.log
+runs/
+.DS_Store
