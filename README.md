@@ -255,3 +255,11 @@ excluded pilot, before the main sample began.
 [2020–2022 historical transfer](HISTORICAL_RESULTS.md) tests the blend on
 held-out tickers and additional venues. Its mean gain over the network
 was inconclusive under the [fixed historical protocol](HISTORICAL.md).
+
+## What does a residual tree add?
+
+[Static combinations and residual trees](RESIDUAL_RESULTS.md) compares
+a direct tree with a linear combination of forecasts and a tree trained
+on its residuals. The static forecast accounts for most of the average
+improvement. The incremental gain from the tree varies across periods
+and venues under the [P10 protocol](RESIDUALS.md).
