@@ -101,3 +101,9 @@ calendar. Vary the seed to check sensitivity to both training and source samplin
 This repository includes MIT-licensed code and an offline demo. Exchange histories
 and market-trained checkpoints are separate. Retrospective histories may contain
 late revisions. This experiment does not estimate executable trading returns.
+
+## Longer training and intraday experiment
+
+[Study protocol and commands](STUDY.md) cover patch encoders, longer optimization,
+a matched LightGBM search, frozen development choices and a separate two-month
+test. The study uses a distinct CSV schema with intraday sums and counts.
