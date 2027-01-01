@@ -107,3 +107,8 @@ late revisions. This experiment does not estimate executable trading returns.
 [Study protocol and commands](STUDY.md) cover patch encoders, longer optimization,
 a matched LightGBM search, frozen development choices and a separate two-month
 test. The study uses a distinct CSV schema with intraday sums and counts.
+
+## Attention and forecast head ablations
+
+[Controlled comparisons](ABLATION.md) separate learned attention, forecast anchors
+and input-dependent weights, with a flat MLP and LightGBM as references.
