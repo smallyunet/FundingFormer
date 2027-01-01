@@ -1,5 +1,2 @@
-numpy>=1.24,<2
-pandas>=2.0,<3
-scipy>=1.10
-lightgbm>=4.0,<5
-torch>=2.0
+-r release-requirements.txt
+scikit-learn>=1.2,<2

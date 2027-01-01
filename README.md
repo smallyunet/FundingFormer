@@ -1,10 +1,94 @@
 # FundingFormer
 
-Research code for next-day perpetual funding forecasts. The repository
-includes training, matched evaluation and offline examples. Exchange data
-and market-trained weights are not bundled. The MIT license covers the code.
+[**Hugging Face**](https://huggingface.co/smallyuhf/FundingFormer) ·
+[**Download RC1**](https://huggingface.co/smallyuhf/FundingFormer/resolve/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6/FundingFormer-0.1.0-rc1.zip) ·
+[Model card](MODEL_CARD.md) · [Example input](examples/example.csv) · [Expected output](examples/expected.json)
 
-## Adaptive intraday model
+Forecast the next 24 hours of cumulative funding from seven days of
+perpetual futures settlements. The **0.1.0-rc1** release covers 48 base
+tickers on Binance and Bybit. It includes 12 Transformer checkpoints
+(17,766 parameters each), eight LightGBM models and a CPU example.
+
+## Run a pretrained forecast
+
+Use Python 3.10 or 3.11. On macOS, install OpenMP with `brew install libomp` if needed. On Apple
+Silicon the release requirements pin PyTorch 2.0.1 and LightGBM 4.6.0 to
+avoid loading two OpenMP runtimes in the same process.
+
+```sh
+git clone https://github.com/smallyunet/FundingFormer.git
+cd FundingFormer
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r release-requirements.txt
+python example.py --download
+```
+
+The first run downloads the public bundle without credentials. The loader
+checks each model and its manifest against [the frozen SHA-256 list](P9.lock.json)
+and saves them in `weights/`. Run `python example.py` again offline.
+To skip Git, use the [self-contained ZIP instructions](MODEL_CARD.md#try-the-model).
+
+**Example** · The synthetic Binance BTC history ends at the opening of
+January 1, 2027 UTC. Forecasts are signed basis points for that day.
+
+| Training source | Transformer (seed 17) | Adaptive tree | 50/50 blend |
+| --- | ---: | ---: | ---: |
+| Binance (S) | 1.91256 | 1.47120 | **1.69188** |
+| Bybit (X) | 2.14128 | 1.80285 | **1.97206** |
+
+Both predictions use the same input contract. The loader selects weights
+trained on the opposite half of the asset roster. These numbers illustrate
+the API and do not measure accuracy or trading profit.
+
+### Bring your own data
+
+Use the [CSV template](examples/example.csv) with seven consecutive UTC
+dates, oldest first. Each row contains a venue, contract ID, ticker, date,
+daily total in bp, three eight-hour sums in bp and three payment counts.
+Include each closing settlement exactly once. See the [schema and supported
+tickers](MODEL_CARD.md#input-contract) for details. Run
+`python example.py my_history.csv` or use the local Python API.
+
+```python
+from example import forecast
+
+result = forecast("examples/example.csv", "weights")
+print(result["day"], result["unit"])                # 2027-01-01 bp
+print(round(result["predictions"]["S"]["blend17"], 5))  # 1.69188
+```
+
+## Research results
+
+How much of the difference between a Transformer and a tree comes from the
+prediction head? Both adaptive models combine the last day, seven-day
+median, seven-day mean, three times the latest eight-hour total and zero,
+then add a learned correction.
+
+| Rolling evaluation · MAE in bp ↓ | Direct tree | Adaptive tree | Network | Equal blend |
+| --- | ---: | ---: | ---: | ---: |
+| [Repeated splits, 2023–2026](FUSION.md) | 2.01260 | 1.83362 | 1.82475 | 1.80788 |
+| [Held-out tickers, 2021–2022 matched sample](HISTORICAL_RESULTS.md) | 5.79435 | 5.27249 | 5.21793 | 5.16869 |
+
+These scores describe **separate rolling refits**. Each seed's forecast is
+blended with the tree before averaging losses. The earlier holdout did
+not confirm a reliable gain over the network. The published RC1 weights
+were fitted on September–December 2026 targets and have no completed
+prospective accuracy estimate. No raw exchange histories are distributed.
+The [MIT license](LICENSE) covers the code. No separate reuse license
+has been specified for the weights.
+
+## Reproduce the research
+
+For training and the full test suite, install the research dependencies
+in the same environment. These include scikit-learn for the LightGBM
+regression wrapper. The daily and intraday demos use different CSV schemas.
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+### Adaptive intraday demo
 
 For the rolling experiments, each of seven days includes the daily sum,
 three eight-hour sums and three payment counts. The adaptive model combines
@@ -21,7 +105,7 @@ The two forecasts should match. Use a new directory for the demo.
 See the [replication guide](REPLICATION.md) for rolling checkpoints,
 two family splits and statistical controls.
 
-## Daily transfer benchmark
+### Daily transfer benchmark
 
 Given seven daily funding totals for a previously unseen asset, forecast its next
 24-hour funding total in basis points (bp). How much does it matter **where the
@@ -38,9 +122,11 @@ The daily benchmark uses only the target contract's seven values at prediction t
 A positive X − S error gap means that changing training venues hurt accuracy.
 Compare each with a simple benchmark too. Two equally poor models can have a gap near zero.
 
-## Run offline
+### Run the daily benchmark offline
 
-Python 3.10 or 3.11. LightGBM may need the OpenMP runtime on macOS.
+Python 3.10 or 3.11. On macOS, install OpenMP with `brew install libomp` if needed. On Apple
+Silicon the release requirements pin PyTorch 2.0.1 and LightGBM 4.6.0 to
+avoid loading two OpenMP runtimes in the same process.
 Use a new output directory for every run. The default demo uses generated
 autoregressive series and requires no account or network after installation.
 
@@ -94,7 +180,7 @@ Folds 0–5 are for training, 6–7 for validation and 8–9 are reserved and ne
 Pass `--models` with no values to run only baselines. For a strict unseen-venue claim,
 also freeze all selection choices before examining results from the target venue.
 
-## Models and evidence
+### Daily benchmark models and evidence
 
 - References include zero, persistence, mean, median, exponential weighting, and
   persistence clipped at training-target quantiles 0.05 and 0.95.
@@ -160,9 +246,9 @@ together across all panels.
 
 ## Prospective test
 
-The [fixed 90-day protocol](P9.md), [runtime commitments](P9_RUN.md)
-and [model card](MODEL_CARD.md) cover a separate 2027 forward evaluation.
-The historical rolling scores do not establish forward performance.
+The [fixed 90-day protocol](P9.md) and [runtime commitments](P9_RUN.md)
+document the planned forward evaluation. Recording stopped after the
+excluded pilot, before the main sample began.
 
 ## Earlier markets and unseen assets
 
