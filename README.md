@@ -15,7 +15,28 @@ tickers on Binance and Bybit. It includes 12 Transformer checkpoints
 from **9.33% to 0.48%** when both models could combine the same five
 reference forecasts and add a correction. [See the comparison](#research-results).
 
-## Run a pretrained forecast
+## RC2 release preview
+
+The [0.1.0-rc2 release guide](RC2.md) covers the new Full and Lite
+packages. The public download above remains RC1 while RC2 upload is pending.
+
+- **Full** adds `blend3`, the equal blend of the three-seed network mean
+  and joint LightGBM, and all Lite outputs. See the [Full example](examples/rc2.json).
+- **Lite** includes the static combination, 20/80/160 residual rounds and
+  experimental six-state calibration. See the [Lite example](examples/rc2-lite.json).
+
+Use [rc2.py](rc2.py) with an extracted RC2 package. For example, with
+the [Lite dependencies](lite-requirements.txt) installed, run the following
+from the checkout.
+
+```python
+from rc2 import forecast
+
+result = forecast("examples/example.csv", root="/path/to/lite", lite=True)
+print(round(result["predictions"]["S"]["fixed20"], 5))  # 2.04377 bp
+```
+
+## Run a pretrained RC1 forecast
 
 Use Python 3.10 or 3.11. On macOS, install OpenMP with `brew install libomp` if needed. On Apple
 Silicon the release requirements pin PyTorch 2.0.1 and LightGBM 4.6.0 to
@@ -78,11 +99,18 @@ sample covers 541 dates and 24,009 contract-days on different tickers.
 | Direct LightGBM | 2.01260 | 5.79435 |
 | Joint LightGBM | 1.83362 | 5.27249 |
 | Transformer | 1.82475 | 5.21793 |
-| 50/50 Transformer and joint LightGBM | **1.80788** | 5.16869 |
+| One network + joint tree, losses averaged over seeds | 1.80788 | 5.16869 |
+| Three-network mean + joint tree (`blend3`) | **1.80345** | 5.15849 |
 | Static combination | 1.87510 | 5.16710 |
+| Static + 80 residual rounds | 1.83057 | 5.12802 |
 | Static + 160 residual rounds | 1.83555 | 5.14819 |
-| Static + 20 residual rounds | 1.83343 | **5.10514** |
+| Static + 20 residual rounds (`fixed20`) | 1.83343 | **5.10514** |
 | Six-state residual calibration | 1.83352 | 5.10816 |
+
+The single-network comparison averages losses after blending each seed
+with the tree. `blend3` averages network predictions first. The table
+reports historical procedures, so the single-network row is not a score
+for the specific `blend17` example.
 
 - **Prediction head.** The network and joint tree weight the last day,
   seven-day median, seven-day mean, three times the last eight-hour sum and
@@ -90,7 +118,7 @@ sample covers 541 dates and 24,009 contract-days on different tickers.
   network lead was 0.00887 bp (paired 95% interval −0.00832 to 0.02931).
   [Reversing the asset split](EXTREMES.md) also weakened the evidence that
   attention explained the network's performance in volatile markets.
-- **Blending.** The equal blend beat both components in
+- **Blending.** The single-network blend beat both components in
   [all ten split directions](FUSION.md) on the rolling sample. Opposite
   errors partly cancelled. On [earlier tickers](HISTORICAL_RESULTS.md)
   the gain over the network was uncertain (0.04924 bp, paired 97.5%
@@ -103,9 +131,10 @@ sample covers 541 dates and 24,009 contract-days on different tickers.
   and intraday shifts did not consistently improve on either the fixed
   20-round model or the blend.
 
-**Release scope.** RC1 was fitted on September–December 2026 targets.
-Its fixed checkpoints have no completed prospective accuracy estimate.
-The static and calibrated residual models are research comparisons only.
+**Release scope.** RC2 adds four residual boosters and calibration weights
+trained on the same September–December 2026 targets as RC1. The Transformer,
+joint tree and direct tree files are unchanged. Neither release has a
+completed prospective accuracy estimate.
 The [MIT license](LICENSE) covers the code. No separate reuse license
 has been specified for the weights.
 
