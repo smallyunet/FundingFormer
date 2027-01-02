@@ -101,6 +101,8 @@ RC1 weights, or `python example.py` inside the extracted Full bundle.
 
 ## Research results
 
+[Follow-up four-venue scaling experiment](SCALING.md) · 16–256 training families, with a fixed-row control.
+
 Yu Wang (2027). [*Forecasting Perpetual Funding Rates: Prediction Heads, Residual Learning, and the Limits of Model Complexity*](https://research.smallyu.net/pdf/fundingformer.pdf). Working paper, revised January 2, 2027.
 
 These are **historical rolling refits**. The study measures mean absolute
