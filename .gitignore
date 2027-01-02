@@ -9,3 +9,5 @@ runs/
 .DS_Store
 /weights/
 !/examples/example.csv
+!/experiments/results/**/*.csv
+!/experiments/results/*.csv

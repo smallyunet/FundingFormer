@@ -25,6 +25,8 @@ Both packages include `fixed80`, `fixed160` and the experimental six-state
 from **9.33% to 0.48%** when both models could combine the same five
 reference forecasts and add a correction. [See the comparison](#research-results).
 
+[Four additional studies](experiments/) examine input length, training history, network width and token resolution. The 18K network led the wider networks at every training length. These historical refits leave the seven-day RC2 interface unchanged.
+
 ## Run a pretrained forecast
 
 Use Python 3.10 or 3.11. On macOS install OpenMP with `brew install libomp`

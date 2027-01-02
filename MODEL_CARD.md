@@ -211,6 +211,17 @@ model selection, missing settlements, market shifts, survivorship and
 revisions can affect results. Evaluating either release on dates used to train it
 cannot establish out-of-sample accuracy.
 
+## Additional historical experiments
+
+[Study code and results](https://github.com/smallyunet/FundingFormer/tree/main/experiments) cover lookback, training history, network width and token resolution. **RC2 still requires seven completed UTC days.** These results come from separate historical refits. The downloadable weights and input format are unchanged.
+
+- Across four November–December samples, extending the input from 7 to 14 days reduced three-network MAE from 1.98594 to 1.95926 bp.
+- On 16,353 contract-days in July–December 2026, extending training from 4 to 24 months reduced ensemble MAE from 1.53700 to 1.49970 bp. At 36 months it was 1.49804 bp.
+- In a separate width sweep, the 18K network led the larger networks through 1M parameters. Joint LightGBM beat the mean individual network loss at every training length. At 36 months the 18K ensemble led the tree by 0.00403 bp, with a paired 95% interval spanning zero.
+- In a single-query attention experiment, packing three eight-hour bins into one daily token beat finer tokenization at 14, 30 and 90 days. LightGBM had lower MAE than the network ensemble in all six hourly and eight-hour comparisons.
+
+These exploratory comparisons reuse historical dates and one asset split in both directions. They do not establish prospective performance.
+
 ## Scope and licensing
 
 Intended for reproducible forecasting research. The target excludes fees,
