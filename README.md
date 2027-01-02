@@ -263,3 +263,11 @@ a direct tree with a linear combination of forecasts and a tree trained
 on its residuals. The static forecast accounts for most of the average
 improvement. The incremental gain from the tree varies across periods
 and venues under the [P10 protocol](RESIDUALS.md).
+
+## Can market conditions guide residual strength?
+
+[Nested calibration across market states](ADAPTIVE_RESULTS.md) compares
+a state-dependent combination of static and 20/80/160-round predictions
+against fixed 20 rounds and the Transformer blend. The [P11 test](ADAPTIVE.md)
+found no stable advantage over both. The blend retained its lead on
+the 2023–26 rolling panel.
