@@ -1,5 +1,7 @@
 # FundingFormer
 
+[**Working paper (PDF)**](https://research.smallyu.net/pdf/fundingformer.pdf) · [Replication package](https://research.smallyu.net/source/fundingformer.zip) · [BibTeX](https://research.smallyu.net/cite/fundingformer.bib)
+
 [**Hugging Face**](https://huggingface.co/smallyuhf/FundingFormer) ·
 [**Download RC1**](https://huggingface.co/smallyuhf/FundingFormer/resolve/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6/FundingFormer-0.1.0-rc1.zip) ·
 [Model card](MODEL_CARD.md) · [Example input](examples/example.csv) · [Expected output](examples/expected.json)
@@ -8,6 +10,10 @@ Forecast the next 24 hours of cumulative funding from seven days of
 perpetual futures settlements. The **0.1.0-rc1** release covers 48 base
 tickers on Binance and Bybit. It includes 12 Transformer checkpoints
 (17,766 parameters each), eight LightGBM models and a CPU example.
+
+**Research finding.** The Transformer's error advantage over LightGBM fell
+from **9.33% to 0.48%** when both models could combine the same five
+reference forecasts and add a correction. [See the comparison](#research-results).
 
 ## Run a pretrained forecast
 
@@ -32,7 +38,7 @@ To skip Git, use the [self-contained ZIP instructions](MODEL_CARD.md#try-the-mod
 **Example** · The synthetic Binance BTC history ends at the opening of
 January 1, 2027 UTC. Forecasts are signed basis points for that day.
 
-| Training source | Transformer (seed 17) | Adaptive tree | 50/50 blend |
+| Training source | Transformer (seed 17) | Joint LightGBM | 50/50 blend |
 | --- | ---: | ---: | ---: |
 | Binance (S) | 1.91256 | 1.47120 | **1.69188** |
 | Bybit (X) | 2.14128 | 1.80285 | **1.97206** |
@@ -60,25 +66,56 @@ print(round(result["predictions"]["S"]["blend17"], 5))  # 1.69188
 
 ## Research results
 
-How much of the difference between a Transformer and a tree comes from the
-prediction head? Both adaptive models combine the last day, seven-day
-median, seven-day mean, three times the latest eight-hour total and zero,
-then add a learned correction.
+Yu Wang (2027). [*Forecasting Perpetual Funding Rates: Prediction Heads, Residual Learning, and the Limits of Model Complexity*](https://research.smallyu.net/pdf/fundingformer.pdf). Working paper, revised January 2, 2027.
 
-| Rolling evaluation · MAE in bp ↓ | Direct tree | Adaptive tree | Network | Equal blend |
-| --- | ---: | ---: | ---: | ---: |
-| [Repeated splits, 2023–2026](FUSION.md) | 2.01260 | 1.83362 | 1.82475 | 1.80788 |
-| [Held-out tickers, 2021–2022 matched sample](HISTORICAL_RESULTS.md) | 5.79435 | 5.27249 | 5.21793 | 5.16869 |
+These are **historical rolling refits**. The study measures mean absolute
+error (MAE) in basis points of next-day funding. Lower is better. The first
+sample covers 1,341 dates and 127,343 distinct contract-days. The earlier
+sample covers 541 dates and 24,009 contract-days on different tickers.
 
-These scores describe **separate rolling refits**. Each seed's forecast is
-blended with the tree before averaging losses. The earlier holdout did
-not confirm a reliable gain over the network. The published RC1 weights
-were fitted on September–December 2026 targets and have no completed
-prospective accuracy estimate. No raw exchange histories are distributed.
+| Forecast | May 2023–Dec 2026 | Jul 2021–Dec 2022, new tickers |
+| --- | ---: | ---: |
+| Direct LightGBM | 2.01260 | 5.79435 |
+| Joint LightGBM | 1.83362 | 5.27249 |
+| Transformer | 1.82475 | 5.21793 |
+| 50/50 Transformer and joint LightGBM | **1.80788** | 5.16869 |
+| Static combination | 1.87510 | 5.16710 |
+| Static + 160 residual rounds | 1.83555 | 5.14819 |
+| Static + 20 residual rounds | 1.83343 | **5.10514** |
+| Six-state residual calibration | 1.83352 | 5.10816 |
+
+- **Prediction head.** The network and joint tree weight the last day,
+  seven-day median, seven-day mean, three times the last eight-hour sum and
+  zero, then add a correction. On the rolling sample the remaining 0.48%
+  network lead was 0.00887 bp (paired 95% interval −0.00832 to 0.02931).
+  [Reversing the asset split](EXTREMES.md) also weakened the evidence that
+  attention explained the network's performance in volatile markets.
+- **Blending.** The equal blend beat both components in
+  [all ten split directions](FUSION.md) on the rolling sample. Opposite
+  errors partly cancelled. On [earlier tickers](HISTORICAL_RESULTS.md)
+  the gain over the network was uncertain (0.04924 bp, paired 97.5%
+  interval −0.04521 to 0.16087). Each blend combines one seed's forecast
+  with the tree before losses are averaged across seeds.
+- **Residual learning.** The [static combination](RESIDUAL_RESULTS.md)
+  alone accounted for 77.7% and 97.1% of the improvement from direct
+  regression to the 160-round residual model in the two samples.
+  [Adapting the correction](ADAPTIVE_RESULTS.md) to recent volatility
+  and intraday shifts did not consistently improve on either the fixed
+  20-round model or the blend.
+
+**Release scope.** RC1 was fitted on September–December 2026 targets.
+Its fixed checkpoints have no completed prospective accuracy estimate.
+The static and calibrated residual models are research comparisons only.
 The [MIT license](LICENSE) covers the code. No separate reuse license
 has been specified for the weights.
 
 ## Reproduce the research
+
+To check the paper without training models, download the
+[LaTeX source and score aggregates](https://research.smallyu.net/source/fundingformer.zip)
+and follow the [replication guide](https://github.com/smallyunet/papers/tree/318f3e1ace53c1d04231e37e811f25f3f2467416/papers/fundingformer/replication).
+It covers 11 tables, three figures and 242 intervals. Retraining requires
+the original market panels. Raw exchange histories are excluded.
 
 For training and the full test suite, install the research dependencies
 in the same environment. These include scikit-learn for the LightGBM

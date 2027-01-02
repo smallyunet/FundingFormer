@@ -13,13 +13,18 @@ tags:
 
 # FundingFormer · 0.1.0-rc1
 
-Forecast the **next 24 hours of cumulative funding** for 48 Binance and Bybit
-USDT perpetuals from seven days of settlements. This release includes small
-PyTorch Transformers, matched LightGBM models and a CPU inference example.
+Forecast the **next 24 hours of cumulative funding** for 48 base tickers on
+Binance and Bybit USDT perpetuals from seven days of settlements. This
+release includes small PyTorch Transformers, matched LightGBM models and
+a CPU inference example.
 
 [Download the complete bundle](https://huggingface.co/smallyuhf/FundingFormer/resolve/main/FundingFormer-0.1.0-rc1.zip) ·
 [Browse weights](https://huggingface.co/smallyuhf/FundingFormer/tree/main) ·
 [Training and evaluation code](https://github.com/smallyunet/FundingFormer)
+
+[**Working paper (PDF)**](https://research.smallyu.net/pdf/fundingformer.pdf) · [Replication package](https://research.smallyu.net/source/fundingformer.zip) · [BibTeX](https://research.smallyu.net/cite/fundingformer.bib)
+
+[Historical results and limitations](#what-the-evidence-supports)
 
 ## Try the model
 
@@ -122,22 +127,47 @@ For individual downloads the Hub filenames replace the inner slash with
 
 ## What the evidence supports
 
-**The published checkpoints have no completed prospective accuracy test.**
-The forward study stopped after an excluded engineering pilot. The following
-MAEs in bp come from separate rolling refits, with different dates and
-asset splits. They cannot be assigned to these fixed checkpoints.
+Yu Wang (2027). [*Forecasting Perpetual Funding Rates: Prediction Heads, Residual Learning, and the Limits of Model Complexity*](https://research.smallyu.net/pdf/fundingformer.pdf). Working paper, revised January 2, 2027.
 
-| Historical study | Network | Joint tree | Equal blend |
-| --- | ---: | ---: | ---: |
-| [Repeated splits, 2023–2026](https://github.com/smallyunet/FundingFormer/blob/main/FUSION.md) | 1.82475 | 1.83362 | 1.80788 |
-| [Earlier held-out assets, 2021–2022 matched sample](https://github.com/smallyunet/FundingFormer/blob/main/HISTORICAL_RESULTS.md) | 5.21793 | 5.27249 | 5.16869 |
+**These scores come from historical refits.** The fixed RC1 checkpoints
+have no completed prospective accuracy test. Recording stopped after an
+excluded engineering pilot. The residual models below are research
+comparisons and are outside the RC1 bundle.
 
-Each study blends one seed with the tree before averaging absolute losses
-over seeds and training sources. The earlier matched sample did not establish
-a reliable gain over the network. Historical model selection, missing
-settlements, market shifts, survivorship and revisions can affect results.
-Using the fixed checkpoints on their training period cannot establish
-out-of-sample accuracy.
+The paper reports mean absolute error in basis points of next-day funding
+(lower is better). The rolling sample covers 1,341 dates and 127,343
+distinct contract-days. The earlier sample covers 541 dates and 24,009
+contract-days on different tickers.
+
+| Forecast | May 2023–Dec 2026 | Jul 2021–Dec 2022, new tickers |
+| --- | ---: | ---: |
+| Direct LightGBM | 2.01260 | 5.79435 |
+| Joint LightGBM | 1.83362 | 5.27249 |
+| Transformer | 1.82475 | 5.21793 |
+| 50/50 Transformer and joint LightGBM | **1.80788** | 5.16869 |
+| Static combination | 1.87510 | 5.16710 |
+| Static + 160 residual rounds | 1.83555 | 5.14819 |
+| Static + 20 residual rounds | 1.83343 | **5.10514** |
+| Six-state residual calibration | 1.83352 | 5.10816 |
+
+- **Matching the prediction head narrowed the gap.** The Transformer's
+  rolling MAE was 9.33% below direct LightGBM and 0.48% below joint
+  LightGBM. The latter difference was 0.00887 bp, with a paired 95%
+  interval from −0.00832 to 0.02931 bp.
+- **The blend helped on the rolling sample.** It beat both components
+  in all ten split directions. On earlier tickers its advantage over the
+  network was uncertain. Each seed's prediction was blended with the tree
+  before averaging absolute errors across seeds.
+- **A short residual tree was competitive.** The static combination alone
+  explained most of the gain over direct regression. Adjusting residual
+  strength to volatility and intraday shifts did not reliably outperform
+  the fixed 20-round correction or the blend across both samples.
+
+See the [replication guide](https://github.com/smallyunet/papers/tree/318f3e1ace53c1d04231e37e811f25f3f2467416/papers/fundingformer/replication)
+for the paired intervals, score aggregates and figure scripts. Historical
+model selection, missing settlements, market shifts, survivorship and
+revisions can affect results. Evaluating RC1 on dates used to train it
+cannot establish out-of-sample accuracy.
 
 ## Scope and licensing
 
