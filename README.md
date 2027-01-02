@@ -1,89 +1,103 @@
 # FundingFormer
 
+[**RC2 Full**](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2.zip) · [**RC2 Lite**](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2-lite.zip) · [SHA-256](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/SHA256SUMS-rc2) · [RC1 archive](https://huggingface.co/smallyuhf/FundingFormer/resolve/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6/FundingFormer-0.1.0-rc1.zip)
+
+[Hugging Face](https://huggingface.co/smallyuhf/FundingFormer) · [Model card](MODEL_CARD.md) · [Release guide](RC2.md)
+
 [**Working paper (PDF)**](https://research.smallyu.net/pdf/fundingformer.pdf) · [Replication package](https://research.smallyu.net/source/fundingformer.zip) · [BibTeX](https://research.smallyu.net/cite/fundingformer.bib)
 
-[**Hugging Face**](https://huggingface.co/smallyuhf/FundingFormer) ·
-[**Download RC1**](https://huggingface.co/smallyuhf/FundingFormer/resolve/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6/FundingFormer-0.1.0-rc1.zip) ·
-[Model card](MODEL_CARD.md) · [Example input](examples/example.csv) · [Expected output](examples/expected.json)
+## FundingFormer 0.1.0-rc2
 
-Forecast the next 24 hours of cumulative funding from seven days of
-perpetual futures settlements. The **0.1.0-rc1** release covers 48 base
-tickers on Binance and Bybit. It includes 12 Transformer checkpoints
-(17,766 parameters each), eight LightGBM models and a CPU example.
+Forecast the next 24 hours of cumulative funding for 48 base tickers on
+Binance and Bybit USDT perpetuals. Each forecast uses the contract's last
+seven completed UTC days. Outputs are signed basis points (bp).
+
+| Bundle | Start with | Contents |
+| --- | --- | --- |
+| **Full** · 3.89 MB | `blend3` | Mean of three Transformer predictions, averaged 50/50 with joint LightGBM. Also includes all Lite and RC1 outputs. |
+| **Lite** · 316 kB | `fixed20` | A static forecast plus 20 rounds of residual boosting. Runs with NumPy, SciPy and LightGBM, without PyTorch. |
+
+Both packages include `fixed80`, `fixed160` and the experimental six-state
+`adaptive` forecast. The adaptive model did not consistently improve on
+`fixed20` across historical samples.
 
 **Research finding.** The Transformer's error advantage over LightGBM fell
 from **9.33% to 0.48%** when both models could combine the same five
 reference forecasts and add a correction. [See the comparison](#research-results).
 
-## RC2 release preview
+## Run a pretrained forecast
 
-The [0.1.0-rc2 release guide](RC2.md) covers the new Full and Lite
-packages. The public download above remains RC1 while RC2 upload is pending.
+Use Python 3.10 or 3.11. On macOS install OpenMP with `brew install libomp`
+if needed. Choose one bundle and start in a fresh directory.
 
-- **Full** adds `blend3`, the equal blend of the three-seed network mean
-  and joint LightGBM, and all Lite outputs. See the [Full example](examples/rc2.json).
-- **Lite** includes the static combination, 20/80/160 residual rounds and
-  experimental six-state calibration. See the [Lite example](examples/rc2-lite.json).
+**Full** runs the ensemble and the residual models.
 
-Use [rc2.py](rc2.py) with an extracted RC2 package. For example, with
-the [Lite dependencies](lite-requirements.txt) installed, run the following
-from the checkout.
+```sh
+curl -fL -o full.zip https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2.zip
+unzip -q full.zip -d full
+cd full
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r release-requirements.txt
+python rc2.py
+```
+
+**Lite** runs the static and residual forecasts.
+
+```sh
+curl -fL -o lite.zip https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2-lite.zip
+unzip -q lite.zip -d lite
+cd lite
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r lite-requirements.txt
+python rc2.py --lite
+```
+
+### Python example
+
+Run this inside either extracted folder. For Full, set `lite=False` to
+include the network, joint tree and ensemble predictions.
 
 ```python
 from rc2 import forecast
 
-result = forecast("examples/example.csv", root="/path/to/lite", lite=True)
-print(round(result["predictions"]["S"]["fixed20"], 5))  # 2.04377 bp
+result = forecast("examples/example.csv", lite=True)
+print(result["day"], result["unit"])  # 2027-01-01 bp
+for source, output in result["predictions"].items():
+    print(source, round(output["fixed20"], 5))
+# S 2.04377
+# X 2.10201
 ```
 
-## Run a pretrained RC1 forecast
+The synthetic BTC example has no realized target. S and X use the same
+Binance history with same-venue and other-venue training, respectively.
 
-Use Python 3.10 or 3.11. On macOS, install OpenMP with `brew install libomp` if needed. On Apple
-Silicon the release requirements pin PyTorch 2.0.1 and LightGBM 4.6.0 to
-avoid loading two OpenMP runtimes in the same process.
-
-```sh
-git clone https://github.com/smallyunet/FundingFormer.git
-cd FundingFormer
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r release-requirements.txt
-python example.py --download
-```
-
-The first run downloads the public bundle without credentials. The loader
-checks each model and its manifest against [the frozen SHA-256 list](P9.lock.json)
-and saves them in `weights/`. Run `python example.py` again offline.
-To skip Git, use the [self-contained ZIP instructions](MODEL_CARD.md#try-the-model).
-
-**Example** · The synthetic Binance BTC history ends at the opening of
-January 1, 2027 UTC. Forecasts are signed basis points for that day.
-
-| Training source | Transformer (seed 17) | Joint LightGBM | 50/50 blend |
+| Source | Full `blend3` | `fixed20` | Experimental `adaptive` |
 | --- | ---: | ---: | ---: |
-| Binance (S) | 1.91256 | 1.47120 | **1.69188** |
-| Bybit (X) | 2.14128 | 1.80285 | **1.97206** |
+| S · Binance | 1.71014 | 2.04377 | 1.97062 |
+| X · Bybit | 1.99769 | 2.10201 | 2.10485 |
 
-Both predictions use the same input contract. The loader selects weights
-trained on the opposite half of the asset roster. These numbers illustrate
-the API and do not measure accuracy or trading profit.
+Supply seven rows in the [example CSV format](https://huggingface.co/smallyuhf/FundingFormer/resolve/main/example.csv).
+Run `python rc2.py my_history.csv` in Full or `python rc2.py my_history.csv --lite`
+in Lite. Compare the bundled example with [Full output](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/rc2-expected.json)
+or [Lite output](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/rc2-lite-expected.json) within 0.00001 bp. Inference
+uses local files and requires no exchange credentials.
 
-### Bring your own data
+### Using the GitHub checkout
 
-Use the [CSV template](examples/example.csv) with seven consecutive UTC
-dates, oldest first. Each row contains a venue, contract ID, ticker, date,
-daily total in bp, three eight-hour sums in bp and three payment counts.
-Include each closing settlement exactly once. See the [schema and supported
-tickers](MODEL_CARD.md#input-contract) for details. Run
-`python example.py my_history.csv` or use the local Python API.
+Point the loader at the extracted bundle, for example
+`python rc2.py --root /path/to/full` or `python rc2.py --root /path/to/lite --lite`.
+The [release guide](RC2.md) describes the [training](build_rc2.py) and
+[packaging](package_rc2.py) scripts. The [input contract](MODEL_CARD.md#input-contract)
+lists supported tickers and settlement boundaries.
 
-```python
-from example import forecast
+### Reproduce the RC1 example
 
-result = forecast("examples/example.csv", "weights")
-print(result["day"], result["unit"])                # 2027-01-01 bp
-print(round(result["predictions"]["S"]["blend17"], 5))  # 1.69188
-```
+The original `example.py` and [RC1 example output](examples/expected.json)
+are unchanged. With the Full dependencies installed, run
+`python example.py --download` from the repository to fetch only the locked
+RC1 weights, or `python example.py` inside the extracted Full bundle.
 
 ## Research results
 
@@ -109,8 +123,8 @@ sample covers 541 dates and 24,009 contract-days on different tickers.
 
 The single-network comparison averages losses after blending each seed
 with the tree. `blend3` averages network predictions first. The table
-reports historical procedures, so the single-network row is not a score
-for the specific `blend17` example.
+reports averages across historical refits. The released `blend17`
+example uses a single seed and one fixed training period.
 
 - **Prediction head.** The network and joint tree weight the last day,
   seven-day median, seven-day mean, three times the last eight-hour sum and
@@ -122,7 +136,7 @@ for the specific `blend17` example.
   [all ten split directions](FUSION.md) on the rolling sample. Opposite
   errors partly cancelled. On [earlier tickers](HISTORICAL_RESULTS.md)
   the gain over the network was uncertain (0.04924 bp, paired 97.5%
-  interval −0.04521 to 0.16087). Each blend combines one seed's forecast
+  interval −0.04521 to 0.16087). Each single-network blend combines one seed's forecast
   with the tree before losses are averaged across seeds.
 - **Residual learning.** The [static combination](RESIDUAL_RESULTS.md)
   alone accounted for 77.7% and 97.1% of the improvement from direct

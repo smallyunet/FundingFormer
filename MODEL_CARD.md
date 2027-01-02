@@ -11,63 +11,85 @@ tags:
   - ensemble
 ---
 
-# FundingFormer · 0.1.0-rc1
+# FundingFormer · 0.1.0-rc2
 
-Forecast the **next 24 hours of cumulative funding** for 48 base tickers on
-Binance and Bybit USDT perpetuals from seven days of settlements. This
-release includes small PyTorch Transformers, matched LightGBM models and
-a CPU inference example.
-
-[Download the complete bundle](https://huggingface.co/smallyuhf/FundingFormer/resolve/main/FundingFormer-0.1.0-rc1.zip) ·
-[Browse weights](https://huggingface.co/smallyuhf/FundingFormer/tree/main) ·
-[Training and evaluation code](https://github.com/smallyunet/FundingFormer)
+[**RC2 Full**](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2.zip) · [**RC2 Lite**](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2-lite.zip) · [SHA-256](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/SHA256SUMS-rc2) · [RC1 archive](https://huggingface.co/smallyuhf/FundingFormer/resolve/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6/FundingFormer-0.1.0-rc1.zip)
 
 [**Working paper (PDF)**](https://research.smallyu.net/pdf/fundingformer.pdf) · [Replication package](https://research.smallyu.net/source/fundingformer.zip) · [BibTeX](https://research.smallyu.net/cite/fundingformer.bib)
 
-[Historical results and limitations](#what-the-evidence-supports)
+[Source and release guide](https://github.com/smallyunet/FundingFormer/blob/main/RC2.md) · [Historical results and limitations](#what-the-evidence-supports)
+
+Forecast the next 24 hours of cumulative funding for 48 base tickers on
+Binance and Bybit USDT perpetuals. Each forecast uses the contract's last
+seven completed UTC days. Outputs are signed basis points (bp).
+
+| Bundle | Start with | Contents |
+| --- | --- | --- |
+| **Full** · 3.89 MB | `blend3` | Mean of three Transformer predictions, averaged 50/50 with joint LightGBM. Also includes all Lite and RC1 outputs. |
+| **Lite** · 316 kB | `fixed20` | A static forecast plus 20 rounds of residual boosting. Runs with NumPy, SciPy and LightGBM, without PyTorch. |
+
+Both packages include `fixed80`, `fixed160` and the experimental six-state
+`adaptive` forecast. The adaptive model did not consistently improve on
+`fixed20` across historical samples.
 
 ## Try the model
 
-With Python 3.10 or 3.11, run the following from a new directory.
-On macOS, install OpenMP with `brew install libomp` if needed. On Apple
-Silicon the release requirements pin PyTorch 2.0.1 and LightGBM 4.6.0 to
-avoid loading two OpenMP runtimes in the same process.
+Use Python 3.10 or 3.11. On macOS install OpenMP with `brew install libomp`
+if needed. Choose one bundle and start in a fresh directory.
+
+**Full** runs the ensemble and the residual models.
 
 ```sh
-curl -fL -o rc1.zip https://huggingface.co/smallyuhf/FundingFormer/resolve/main/FundingFormer-0.1.0-rc1.zip
-unzip -q rc1.zip -d fundingformer
-cd fundingformer
+curl -fL -o full.zip https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2.zip
+unzip -q full.zip -d full
+cd full
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r release-requirements.txt
-python example.py
+python rc2.py
 ```
 
-The synthetic BTC example forecasts January 1, 2027. On the reference CPU,
-`S.net17` is 1.91256 bp and `S.joint` is 1.47120 bp. Their arithmetic mean,
-**`S.blend17` = 1.69188 bp**, corresponds to about 0.01692% for the day.
-The example shows the interface. It has no realized target or measured return.
+**Lite** runs the static and residual forecasts.
 
-### Python
+```sh
+curl -fL -o lite.zip https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/FundingFormer-0.1.0-rc2-lite.zip
+unzip -q lite.zip -d lite
+cd lite
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r lite-requirements.txt
+python rc2.py --lite
+```
 
-From the extracted directory, use a local CSV and the included weights.
+### Python example
+
+Run this inside either extracted folder. For Full, set `lite=False` to
+include the network, joint tree and ensemble predictions.
 
 ```python
-from example import forecast
+from rc2 import forecast
 
-result = forecast("examples/example.csv", "weights")
-print(result["day"], result["unit"])
-for source, estimates in result["predictions"].items():
-    print(source, round(estimates["blend17"], 5))
-# 2027-01-01 bp
-# S 1.69188
-# X 1.97206
+result = forecast("examples/example.csv", lite=True)
+print(result["day"], result["unit"])  # 2027-01-01 bp
+for source, output in result["predictions"].items():
+    print(source, round(output["fixed20"], 5))
+# S 2.04377
+# X 2.10201
 ```
 
-To score another input, run `python example.py my_history.csv`.
-The local forecast call needs no account, network or exchange key.
-Compare all outputs with `examples/expected.json` allowing for floating-point
-variation. Use the provided loader for these custom arrays and tree models.
+The synthetic BTC example has no realized target. S and X use the same
+Binance history with same-venue and other-venue training, respectively.
+
+| Source | Full `blend3` | `fixed20` | Experimental `adaptive` |
+| --- | ---: | ---: | ---: |
+| S · Binance | 1.71014 | 2.04377 | 1.97062 |
+| X · Bybit | 1.99769 | 2.10201 | 2.10485 |
+
+Supply seven rows in the [example CSV format](https://huggingface.co/smallyuhf/FundingFormer/resolve/main/example.csv).
+Run `python rc2.py my_history.csv` in Full or `python rc2.py my_history.csv --lite`
+in Lite. Compare the bundled example with [Full output](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/rc2-expected.json)
+or [Lite output](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/rc2-lite-expected.json) within 0.00001 bp. Inference
+uses local files and requires no exchange credentials.
 
 ## Input contract
 
@@ -103,11 +125,20 @@ Unknown tickers are rejected. Check current contract availability separately.
 
 ## Model and training
 
-Each of the four group-by-venue fits contains five files. There are 12
-numeric NPZ checkpoints and eight text boosters in total.
+RC2 adds four residual boosters, one per training group and venue,
+and [a manifest](https://huggingface.co/smallyuhf/FundingFormer/resolve/8aa2a9987c53f4e48689c1fca71cb466d85d4db5/rc2.json) with static coefficients, six-state
+weights, row counts and model digests. The same four boosters serve
+20, 80 and 160 rounds. Full also includes the 12 Transformer and eight
+LightGBM files from [RC1](https://huggingface.co/smallyuhf/FundingFormer/tree/2bb40cd2fc8656b3db151a7c8b0d766ffdd674c6)
+unchanged. The original `example.py` still reproduces `S.blend17` = 1.69188 bp.
 
 | Output | Definition |
 | --- | --- |
+| `static` | Fixed convex combination of five reference forecasts per fit |
+| `fixed20`, `fixed80`, `fixed160` | Static plus the first 20, 80 or 160 rounds of a residual tree ensemble |
+| `adaptive` | Experimental weighted mean of the four forecasts above |
+| `state` | Category 0–5 used to select calibration weights, dimensionless |
+| `net3`, `blend3` (Full) | Mean network prediction and its equal blend with `joint` |
 | `net17`, `net29`, `net43` | Three seeds of a 17,766-parameter Transformer, two layers, four heads, width 32 |
 | `joint` | Joint LightGBM with five weight logits and one residual output |
 | `direct` | Direct L1 LightGBM regression control |
@@ -119,22 +150,26 @@ day, seven-day median, seven-day mean, three times the last eight-hour total
 and zero, then add a learned correction. Training used September 1 through
 December 31, 2026 targets and seven preceding days per example. Matching
 training dates and families across venues gave 2,928 rows per venue for A
-and 2,900 for B. The original panel and each file have SHA-256 digests in
+and 2,900 for B. The original panel and the RC1 files have SHA-256 digests in
 [the manifest](https://huggingface.co/smallyuhf/FundingFormer/resolve/main/manifest.json).
-The ZIP preserves the original `weights/<group>-<venue>/<file>` paths.
-For individual downloads the Hub filenames replace the inner slash with
-`--`, for example `B-binance--net17.npz`. The contents are identical.
+
+The four new boosters use the same matched training rows as the original
+models. Calibration uses 16 inner fits with earlier dates and disjoint
+families, producing 5,368 validation predictions. Daily volatility and
+the gap between the last daily total and the latest eight-hour pace
+define six states. Three of the 24 group, venue and state combinations
+use pooled weights because they have fewer than 20 observations or five
+dates. All weights are fixed at inference time.
 
 ## What the evidence supports
 
 Yu Wang (2027). [*Forecasting Perpetual Funding Rates: Prediction Heads, Residual Learning, and the Limits of Model Complexity*](https://research.smallyu.net/pdf/fundingformer.pdf). Working paper, revised January 2, 2027.
 
-**These scores come from historical refits.** The fixed RC1 checkpoints
-have no completed prospective accuracy test. Recording stopped after an
-excluded engineering pilot. The residual models below are research
-comparisons and are outside the RC1 bundle.
+**These scores come from historical refits.** Neither RC1 nor RC2 has
+completed a prospective accuracy test. The P9 pilot was excluded. RC2
+keeps the original protocol and checkpoints intact.
 
-The paper reports mean absolute error in basis points of next-day funding
+The paper and its replication files report mean absolute error in basis points of next-day funding
 (lower is better). The rolling sample covers 1,341 dates and 127,343
 distinct contract-days. The earlier sample covers 541 dates and 24,009
 contract-days on different tickers.
@@ -144,17 +179,24 @@ contract-days on different tickers.
 | Direct LightGBM | 2.01260 | 5.79435 |
 | Joint LightGBM | 1.83362 | 5.27249 |
 | Transformer | 1.82475 | 5.21793 |
-| 50/50 Transformer and joint LightGBM | **1.80788** | 5.16869 |
+| One network + joint tree, losses averaged over seeds | 1.80788 | 5.16869 |
+| Three-network mean + joint tree (`blend3`) | **1.80345** | 5.15849 |
 | Static combination | 1.87510 | 5.16710 |
+| Static + 80 residual rounds | 1.83057 | 5.12802 |
 | Static + 160 residual rounds | 1.83555 | 5.14819 |
-| Static + 20 residual rounds | 1.83343 | **5.10514** |
+| Static + 20 residual rounds (`fixed20`) | 1.83343 | **5.10514** |
 | Six-state residual calibration | 1.83352 | 5.10816 |
+
+The single-network comparison averages losses after blending each seed
+with the tree. `blend3` averages network predictions first. The table
+reports averages across historical refits. The released `blend17`
+example uses a single seed and one fixed training period.
 
 - **Matching the prediction head narrowed the gap.** The Transformer's
   rolling MAE was 9.33% below direct LightGBM and 0.48% below joint
   LightGBM. The latter difference was 0.00887 bp, with a paired 95%
   interval from −0.00832 to 0.02931 bp.
-- **The blend helped on the rolling sample.** It beat both components
+- **The single-network blend helped on the rolling sample.** It beat both components
   in all ten split directions. On earlier tickers its advantage over the
   network was uncertain. Each seed's prediction was blended with the tree
   before averaging absolute errors across seeds.
@@ -166,7 +208,7 @@ contract-days on different tickers.
 See the [replication guide](https://github.com/smallyunet/papers/tree/318f3e1ace53c1d04231e37e811f25f3f2467416/papers/fundingformer/replication)
 for the paired intervals, score aggregates and figure scripts. Historical
 model selection, missing settlements, market shifts, survivorship and
-revisions can affect results. Evaluating RC1 on dates used to train it
+revisions can affect results. Evaluating either release on dates used to train it
 cannot establish out-of-sample accuracy.
 
 ## Scope and licensing
